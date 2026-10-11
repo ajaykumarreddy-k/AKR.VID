@@ -14,9 +14,9 @@
 
 ## ⚡ Overview
 
-**AKR.VID** is an experimental playground pushing the limits of client-side web technologies. Inspired by Brutalist design aesthetics, the platform delivers a suite of fast, privacy-focused, real-time media editors.
+**AKR.VID** is an experimental playground pushing the limits of client-side web technologies. Inspired by Brutalist design aesthetics, the platform delivers a suite of fast, privacy-focused, real-time media and document editors.
 
-Whether you're generating retro dot-matrix patterns, simulating CRT monitors, or mapping audio to visuals—everything renders instantly via **HTML5 Canvas** and **WebGL**, directly in your browser. No server uploads. No latency.
+Whether you're generating retro dot-matrix patterns, simulating CRT monitors, compiling real-time LaTeX documents into PDF, or mapping audio to visuals—everything renders seamlessly with zero friction directly in your browser.
 
 ## 🏆 SEO & AI-Optimization (AIO) Perfection
 
@@ -32,6 +32,7 @@ AKR.VID isn't just visually striking—it is built with cutting-edge semantic ar
 
 | Tool | Type | Description |
 | :--- | :--- | :--- |
+| **LaTeX** | `Document` | Fast browser-based LaTeX compiler and live PDF preview editor with syntax highlighting and instant PDF export. |
 | **ToneKit** | `Video/Image` | Retro halftone generator producing vintage dot-matrix and screen-print patterns. |
 | **Scanline Pro** | `Video/Image` | Advanced CRT emulation featuring barrel distortion curvature, RGB splitting, and deep VHS controls. |
 | **TriggerWave** | `Audio` | Beat-synced visual effects that react to music in real time, exported with audio. |
@@ -45,11 +46,12 @@ AKR.VID isn't just visually striking—it is built with cutting-edge semantic ar
 | **Blocks** | `Video/Image` | Lego-like block mosaics from images and video, with raised studs and side shading. |
 | **Scanline** | `Video/Image` | Analog CRT, VHS glitch and digital block-corruption effects in real time. |
 | **ImageTrack** | `Image` | Image version of BabyTrack — applies blob-tracking algorithms to static images. |
+| **ScrollSeq** | `Video` | Scroll-triggered sequential video generator for dynamic timeline animations. |
 
 ## 🚀 Tech Stack
 
-- **Core Engine**: Vanilla JavaScript (ES6+)
-- **Graphics**: HTML5 `<canvas>`, WebGL
+- **Core Engine**: Vanilla JavaScript (ES6+), CodeMirror
+- **Graphics & Documents**: HTML5 `<canvas>`, WebGL, Synchronous LaTeX compiler & PDF generator
 - **Styling**: Pure CSS3 with modern features (CSS Variables, Flexbox, Grid, Clamp)
 - **Deployment**: Vercel ready
 - **SEO/AIO**: JSON-LD Schema (Organization, WebSite, FAQPage, SoftwareApplication), `llms.txt`, `robots.txt`, `sitemap.xml`

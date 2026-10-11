@@ -1,0 +1,14 @@
+HTTP/1.1 414 Request-URI Too Large
+Server: nginx/1.24.0 (Ubuntu)
+Date: Tue, 29 Sep 2026 19:36:19 GMT
+Content-Type: text/html
+Content-Length: 186
+Connection: close
+
+<html>
+<head><title>414 Request-URI Too Large</title></head>
+<body>
+<center><h1>414 Request-URI Too Large</h1></center>
+<hr><center>nginx/1.24.0 (Ubuntu)</center>
+</body>
+</html>

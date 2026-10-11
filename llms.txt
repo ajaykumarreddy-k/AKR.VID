@@ -16,6 +16,8 @@ AKR.VID is a platform offering a collection of brutalist, high-performance web-b
 - **ImageTrack**: Blob-tracking algorithms applied to static images.
 - **ReColor**: Color remapping via hue adjustments.
 - **Blocks**: Lego-like block mosaics from media.
+- **LaTeX**: Browser-based LaTeX compiler and live PDF preview studio.
+- **ScrollSeq**: Scroll-triggered sequential video generator for timeline animations.
 
 ## Contact
 Email: ajaykumarreddykrishnareddygari@gmail.com

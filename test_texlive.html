@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <script src="https://manuels.github.io/texlive.js/pdftex.js"></script>
+</head>
+<body>
+<script>
+  const latex = `\\documentclass{article}
+  \\begin{document}Hello\\end{document}`;
+  var pdftex = new PDFTeX();
+  pdftex.compile(latex)
+    .then(function(pdf) {
+      console.log("Success", pdf.length);
+    });
+</script>
+</body>
+</html>
