@@ -5,6 +5,16 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>AKR.VID</title>
+  <script>
+    (function () {
+      const hash = window.location.hash.toLowerCase();
+      const search = window.location.search.toLowerCase();
+      const path = window.location.pathname.toLowerCase();
+      if (hash === '#links' || hash === '#/links' || search === '?links' || search.includes('links') || path.endsWith('/links')) {
+        window.location.replace('tools/bookmarks_styled.html');
+      }
+    })();
+  </script>
   <!-- Keep styles.css for global resets, but override body background via the style block -->
   <link rel="stylesheet" href="styles.css" />
   <style>
@@ -543,6 +553,7 @@
             <a href="https://www.linkedin.com/in/ajay-kumar-reddy-krishnareddy-gari-a4885b282/" class="footer-link"
               target="_blank">About</a>
             <a href="mailto:ajaykumarreddykrishnareddygari@gmail.com" class="footer-link">Contact</a>
+            <a href="tools/bookmarks_styled.html" class="footer-link">Bookmarks</a>
           </div>
           <div class="footer-grid-item">
             <a href="https://github.com/ajaykumarreddy-k" class="footer-link" target="_blank">GitHub</a>
@@ -709,6 +720,13 @@
     `;
       grid.appendChild(tile);
     });
+
+    // Personal Bookmarks Shortcut: Alt+L
+    window.addEventListener('keydown', (e) => {
+      if (e.altKey && (e.key === 'l' || e.key === 'L')) {
+        window.location.href = 'tools/bookmarks_styled.html';
+      }
+    });
   </script>
   <!-- Floating Navigation Dock -->
   <div class="floating-dock">
@@ -717,6 +735,9 @@
     </a>
     <a href="#hero" class="dock-item" title="Home">
       <svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+    </a>
+    <a href="tools/bookmarks_styled.html" class="dock-item" title="Bookmarks (Alt+L)">
+      <svg viewBox="0 0 24 24"><path d="M17 3H7c-1.1 0-1.99.9-1.99 2L5 21l7-3 7 3V5c0-1.1-.9-2-2-2z"/></svg>
     </a>
     <a href="https://github.com/ajaykumarreddy-k" class="dock-item" title="GitHub" target="_blank">
       <svg viewBox="0 0 24 24"><path d="M12 2A10 10 0 0 0 2 12c0 4.42 2.87 8.17 6.84 9.5.5.08.66-.23.66-.5v-1.69c-2.77.6-3.36-1.34-3.36-1.34-.45-1.15-1.11-1.46-1.11-1.46-.9-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.87 1.52 2.34 1.07 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.55-1.11-4.55-4.92 0-1.11.38-2 1.03-2.71-.1-.25-.45-1.29.1-2.64 0 0 .84-.27 2.75 1.02.79-.22 1.65-.33 2.5-.33.85 0 1.71.11 2.5.33 1.91-1.29 2.75-1.02 2.75-1.02.55 1.35.2 2.39.1 2.64.65.71 1.03 1.6 1.03 2.71 0 3.82-2.34 4.66-4.57 4.91.36.31.69.92.69 1.85V21c0 .27.16.59.67.5C19.14 20.16 22 16.42 22 12A10 10 0 0 0 12 2z"/></svg>

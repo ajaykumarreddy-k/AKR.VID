@@ -1,0 +1,8 @@
+{
+  "cleanUrls": true,
+  "rewrites": [
+    { "source": "/links", "destination": "/tools/bookmarks_styled.html" },
+    { "source": "/links/", "destination": "/tools/bookmarks_styled.html" },
+    { "source": "/index.html/links", "destination": "/tools/bookmarks_styled.html" }
+  ]
+}
