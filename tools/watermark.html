@@ -1,0 +1,1433 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Unmark — AKR.VID</title>
+  <link rel="stylesheet" href="../styles.css" />
+  <link rel="canonical" href="https://akrvid.vercel.app/tools/watermark.html" />
+  <meta name="description" content="Client-side automatic and manual watermark remover on AKR.VID. Paint over any watermark or auto-detect logos and text in full resolution." />
+  <meta property="og:title" content="Unmark - AKR.VID" />
+  <meta property="og:description" content="100% client-side automatic and manual watermark remover with multi-scale inpainting." />
+  <meta property="og:image" content="https://akrvid.vercel.app/images/Tonekit.png" />
+  <meta property="og:url" content="https://akrvid.vercel.app/tools/watermark.html" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Unmark",
+    "applicationCategory": "MultimediaApplication",
+    "operatingSystem": "Web",
+    "url": "https://akrvid.vercel.app/tools/watermark.html"
+  }
+  </script>
+  <style>
+    .status-box {
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      background: #f5f5f5;
+      font-size: 12px;
+      line-height: 1.4;
+    }
+    .status-box.is-error {
+      background: #fee2e2;
+      border-color: var(--danger);
+      color: #7f1d1d;
+    }
+    .status-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 900;
+      text-transform: uppercase;
+      font-size: 11px;
+      margin-bottom: 6px;
+      gap: 6px;
+    }
+    .status-pill {
+      font-family: var(--mono);
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: #000;
+      color: #fff;
+    }
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      background: #d4d4d4;
+      border: 1.5px solid #000;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: #1500FF;
+      transition: width 0.15s ease;
+    }
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .btn-row .btn {
+      margin-bottom: 0;
+      font-size: 12px;
+      padding: 8px 10px;
+    }
+    .btn.accent-blue {
+      background: #1500FF;
+      color: #fff;
+      border-color: #000;
+    }
+    .btn.accent-blue:hover:not(:disabled) {
+      background: #000;
+      color: #fff;
+    }
+    .btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+    .btn:disabled:hover {
+      background: transparent;
+      color: var(--text);
+    }
+    .btn.primary:disabled:hover {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    /* Stage */
+    .stage-inner {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      max-width: calc(100% - 48px);
+      max-height: calc(100% - 64px);
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      transition: opacity 0.2s ease;
+      touch-action: none;
+      user-select: none;
+    }
+    .tool-stage.has-source .stage-inner {
+      opacity: 1;
+    }
+    .stage-inner canvas {
+      display: block;
+      max-width: 100%;
+      max-height: calc(100vh - 76px);
+      width: auto;
+      height: auto;
+      object-fit: contain;
+    }
+    .mask-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100% !important;
+      height: 100% !important;
+      max-width: none !important;
+      max-height: none !important;
+      pointer-events: auto;
+      cursor: crosshair;
+      opacity: 0.62;
+    }
+    .mask-canvas.is-hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .orig-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      display: none;
+    }
+    .orig-overlay.active {
+      display: block;
+    }
+    .orig-overlay canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      max-width: none;
+      max-height: none;
+      object-fit: fill;
+    }
+    .split-line {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 3px;
+      background: #1500FF;
+      box-shadow: 0 0 0 1px #fff;
+      cursor: ew-resize;
+      display: none;
+      z-index: 15;
+    }
+    .split-line.active {
+      display: block;
+    }
+    .split-handle {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: #000;
+      border: 2px solid #fff;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 900;
+      user-select: none;
+    }
+    .brush-cursor {
+      position: fixed;
+      border: 2px solid #ff2e63;
+      background: rgba(255, 46, 99, 0.16);
+      border-radius: 50%;
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+      z-index: 9998;
+      display: none;
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.8);
+    }
+    .brush-cursor.eraser {
+      border-color: #00e5ff;
+      background: rgba(0, 229, 255, 0.16);
+    }
+    .box-preview {
+      position: absolute;
+      border: 2px dashed #ff2e63;
+      background: rgba(255, 46, 99, 0.22);
+      pointer-events: none;
+      display: none;
+      z-index: 12;
+    }
+
+    .stage-overlay-loader {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(6px);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      z-index: 20;
+      text-align: center;
+      padding: 20px;
+    }
+    .stage-overlay-loader.active {
+      display: flex;
+    }
+    .loader-spinner {
+      width: 36px;
+      height: 36px;
+      border: 4px solid rgba(255, 255, 255, 0.25);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+      margin-bottom: 12px;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .loader-text {
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .drop-hint-card {
+      background: rgba(255, 255, 255, 0.96);
+      color: #000;
+      border: 4px solid #000;
+      border-radius: 20px;
+      padding: 28px 36px;
+      max-width: 430px;
+      box-shadow: 8px 8px 0 #000;
+      pointer-events: auto;
+    }
+    .drop-hint-card h2 {
+      margin: 0 0 8px;
+      font-size: 22px;
+      font-weight: 900;
+      text-transform: uppercase;
+    }
+    .drop-hint-card p {
+      margin: 0 0 16px;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .meta-footer {
+      margin-top: 14px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: #444;
+      border-top: 2px solid #e5e5e5;
+      padding-top: 10px;
+    }
+  </style>
+</head>
+<body>
+
+<div class="brush-cursor" id="brushCursor"></div>
+
+<div class="tool-shell">
+  <aside class="tool-sidebar">
+    <h1 class="tool-logo">UNMARK</h1>
+    <a class="tool-back" href="../index.html">&larr; All tools</a>
+
+    <div class="status-box" id="statusBox">
+      <div class="status-head">
+        <span id="statusLabel">Ready (Client-Side)</span>
+        <span class="status-pill">LOCAL</span>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill" id="progressFill"></div>
+      </div>
+    </div>
+
+    <input type="file" id="fileInput" accept="image/*" hidden />
+    <button class="btn primary" id="btnUpload">Upload Image</button>
+
+    <button class="btn accent-blue" id="btnRemove" disabled>Remove Watermark</button>
+    <div class="btn-row">
+      <button class="btn" id="btnExportPng" disabled>Export PNG</button>
+      <button class="btn" id="btnExportWebp" disabled>Export WebP</button>
+    </div>
+    <button class="btn" id="btnCopy" disabled>Copy Image</button>
+
+    <div class="section-label">Automatic Detection</div>
+    <div id="ctrl-autoMode"></div>
+    <div id="ctrl-sensitivity"></div>
+    <div class="btn-row">
+      <button class="btn" id="btnAutoDetect" disabled>Auto-Detect</button>
+      <button class="btn accent-blue" id="btnAutoRemove" disabled>Auto-Remove</button>
+    </div>
+
+    <div class="section-label">Manual Mask Tools</div>
+    <div id="ctrl-tool"></div>
+    <div id="ctrl-brushSize"></div>
+    <div class="btn-row">
+      <button class="btn" id="btnUndo" disabled>Undo (Ctrl+Z)</button>
+      <button class="btn" id="btnClearMask" disabled>Clear Mask</button>
+    </div>
+
+    <div class="section-label">Repair &amp; View</div>
+    <div id="ctrl-grain"></div>
+    <div id="ctrl-compare"></div>
+    <button class="btn" id="btnResetImage" disabled>Reset to Original</button>
+
+    <div class="meta-footer" id="metaInfo">
+      100% client-side watermark remover.<br />
+      Auto-detects logos/text or paint manually.
+    </div>
+  </aside>
+
+  <main class="tool-stage" id="stage">
+    <div class="stage-inner" id="stageInner">
+      <canvas id="canvas"></canvas>
+      <div class="orig-overlay" id="origOverlay">
+        <canvas id="origCanvas"></canvas>
+      </div>
+      <canvas id="maskCanvas" class="mask-canvas"></canvas>
+      <div class="box-preview" id="boxPreview"></div>
+      <div class="split-line" id="splitLine">
+        <div class="split-handle">&harr;</div>
+      </div>
+      <div class="stage-overlay-loader" id="stageLoader">
+        <div class="loader-spinner"></div>
+        <div class="loader-text" id="loaderText">Removing watermark...</div>
+      </div>
+    </div>
+
+    <div class="drop-hint">
+      <div class="drop-hint-card">
+        <h2>Watermark Remover</h2>
+        <p>Drop any image here, paste with <strong>Ctrl+V</strong>, or click Upload. Use <strong>Auto-Detect</strong> or paint manually with Brush / Box, then hit Remove.</p>
+        <button class="btn primary" id="btnDropUpload" type="button">Choose Image</button>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="../js/engine.js"></script>
+<script>
+(() => {
+  'use strict';
+
+  // DOM refs
+  const stage = document.getElementById('stage');
+  const stageInner = document.getElementById('stageInner');
+  const stageLoader = document.getElementById('stageLoader');
+  const loaderText = document.getElementById('loaderText');
+  const statusBox = document.getElementById('statusBox');
+  const statusLabel = document.getElementById('statusLabel');
+  const progressFill = document.getElementById('progressFill');
+  const metaInfo = document.getElementById('metaInfo');
+
+  const fileInput = document.getElementById('fileInput');
+  const btnUpload = document.getElementById('btnUpload');
+  const btnDropUpload = document.getElementById('btnDropUpload');
+  const btnRemove = document.getElementById('btnRemove');
+  const btnAutoDetect = document.getElementById('btnAutoDetect');
+  const btnAutoRemove = document.getElementById('btnAutoRemove');
+  const btnUndo = document.getElementById('btnUndo');
+  const btnClearMask = document.getElementById('btnClearMask');
+  const btnResetImage = document.getElementById('btnResetImage');
+  const btnExportPng = document.getElementById('btnExportPng');
+  const btnExportWebp = document.getElementById('btnExportWebp');
+  const btnCopy = document.getElementById('btnCopy');
+
+  const outCanvas = document.getElementById('canvas');
+  const outCtx = outCanvas.getContext('2d', { willReadFrequently: true });
+  const origCanvas = document.getElementById('origCanvas');
+  const origCtx = origCanvas.getContext('2d', { willReadFrequently: true });
+  const maskCanvas = document.getElementById('maskCanvas');
+  const maskCtx = maskCanvas.getContext('2d', { willReadFrequently: true });
+  const origOverlay = document.getElementById('origOverlay');
+  const splitLine = document.getElementById('splitLine');
+  const brushCursor = document.getElementById('brushCursor');
+  const boxPreview = document.getElementById('boxPreview');
+
+  // State
+  let imgWidth = 0;
+  let imgHeight = 0;
+  let originalPixels = null; // Uint8ClampedArray (immutable original)
+  let workingPixels = null;  // Uint8ClampedArray (current image after removals)
+  let maskData = null;       // Uint8Array (0 or 255)
+  let maskUndoStack = [];
+  let sourceFilename = 'unmark';
+
+  let isDrawing = false;
+  let lastPt = null;
+  let boxStart = null;
+  let draggingSplit = false;
+  let splitRatio = 0.5;
+
+  const params = {
+    autoMode: 'Smart Scan',
+    sensitivity: 55,
+    tool: 'Brush',
+    brushSize: 28,
+    grain: 'On',
+    compare: 'Result',
+  };
+
+  function setStatus(text, progress = null, isError = false) {
+    statusLabel.textContent = text;
+    statusBox.classList.toggle('is-error', isError);
+    if (progress !== null) {
+      progressFill.style.width = `${Math.max(0, Math.min(100, progress))}%`;
+    }
+  }
+
+  function showLoader(show, text = 'Removing watermark...') {
+    stageLoader.classList.toggle('active', show);
+    loaderText.textContent = text;
+  }
+
+  function updateButtons() {
+    const hasSrc = Boolean(workingPixels);
+    const hasMask = hasSrc && maskHasPixels();
+    btnRemove.disabled = !hasMask;
+    btnAutoDetect.disabled = !hasSrc;
+    btnAutoRemove.disabled = !hasSrc;
+    btnClearMask.disabled = !hasMask;
+    btnUndo.disabled = maskUndoStack.length === 0;
+    btnResetImage.disabled = !hasSrc;
+    btnExportPng.disabled = !hasSrc;
+    btnExportWebp.disabled = !hasSrc;
+    btnCopy.disabled = !hasSrc;
+  }
+
+  function maskHasPixels() {
+    if (!maskData) return false;
+    for (let i = 0; i < maskData.length; i++) {
+      if (maskData[i] > 0) return true;
+    }
+    return false;
+  }
+
+  function pushUndo() {
+    if (!maskData) return;
+    maskUndoStack.push(new Uint8Array(maskData));
+    if (maskUndoStack.length > 25) maskUndoStack.shift();
+    updateButtons();
+  }
+
+  function renderMaskOverlay() {
+    if (!maskData) return;
+    const img = maskCtx.createImageData(imgWidth, imgHeight);
+    const d = img.data;
+    for (let i = 0; i < maskData.length; i++) {
+      if (maskData[i] > 0) {
+        const o = i * 4;
+        d[o] = 255;
+        d[o + 1] = 35;
+        d[o + 2] = 95;
+        d[o + 3] = 255;
+      }
+    }
+    maskCtx.putImageData(img, 0, 0);
+  }
+
+  function renderWorkingCanvas() {
+    if (!workingPixels) return;
+    const img = new ImageData(new Uint8ClampedArray(workingPixels), imgWidth, imgHeight);
+    outCtx.putImageData(img, 0, 0);
+  }
+
+  function updateCompareView() {
+    const mode = params.compare;
+    if (mode === 'Result') {
+      origOverlay.classList.remove('active');
+      splitLine.classList.remove('active');
+      maskCanvas.classList.remove('is-hidden');
+    } else if (mode === 'Original') {
+      origOverlay.classList.add('active');
+      origOverlay.style.clipPath = 'inset(0 0 0 0)';
+      splitLine.classList.remove('active');
+      maskCanvas.classList.add('is-hidden');
+    } else {
+      origOverlay.classList.add('active');
+      splitLine.classList.add('active');
+      maskCanvas.classList.add('is-hidden');
+      const pct = Math.round(splitRatio * 1000) / 10;
+      origOverlay.style.clipPath = `inset(0 ${100 - pct}% 0 0)`;
+      splitLine.style.left = `${pct}%`;
+    }
+  }
+
+  // Coordinate mapping from client pointer to image pixel coords
+  function getCanvasCoords(clientX, clientY) {
+    const rect = maskCanvas.getBoundingClientRect();
+    const x = Math.max(0, Math.min(imgWidth - 1, Math.round(((clientX - rect.left) / rect.width) * imgWidth)));
+    const y = Math.max(0, Math.min(imgHeight - 1, Math.round(((clientY - rect.top) / rect.height) * imgHeight)));
+    return { x, y, scaleX: rect.width / imgWidth };
+  }
+
+  function paintBrushCircle(cx, cy, radius, erase) {
+    const r2 = radius * radius;
+    const x0 = Math.max(0, Math.floor(cx - radius));
+    const x1 = Math.min(imgWidth - 1, Math.ceil(cx + radius));
+    const y0 = Math.max(0, Math.floor(cy - radius));
+    const y1 = Math.min(imgHeight - 1, Math.ceil(cy + radius));
+    const val = erase ? 0 : 255;
+
+    for (let y = y0; y <= y1; y++) {
+      const dy = y - cy;
+      const row = y * imgWidth;
+      for (let x = x0; x <= x1; x++) {
+        const dx = x - cx;
+        if (dx * dx + dy * dy <= r2) {
+          maskData[row + x] = val;
+        }
+      }
+    }
+  }
+
+  function paintBrushLine(p0, p1, radius, erase) {
+    const dx = p1.x - p0.x;
+    const dy = p1.y - p0.y;
+    const dist = Math.hypot(dx, dy);
+    const step = Math.max(1, radius * 0.25);
+    const steps = Math.ceil(dist / step);
+    for (let i = 0; i <= steps; i++) {
+      const t = steps === 0 ? 0 : i / steps;
+      paintBrushCircle(p0.x + dx * t, p0.y + dy * t, radius, erase);
+    }
+  }
+
+  function paintBox(p0, p1, erase) {
+    const x0 = Math.max(0, Math.min(p0.x, p1.x));
+    const x1 = Math.min(imgWidth - 1, Math.max(p0.x, p1.x));
+    const y0 = Math.max(0, Math.min(p0.y, p1.y));
+    const y1 = Math.min(imgHeight - 1, Math.max(p0.y, p1.y));
+    const val = erase ? 0 : 255;
+    for (let y = y0; y <= y1; y++) {
+      const row = y * imgWidth;
+      for (let x = x0; x <= x1; x++) {
+        maskData[row + x] = val;
+      }
+    }
+  }
+
+  // =========================================================
+  // AUTOMATIC WATERMARK DETECTION (100% Client-Side)
+  // =========================================================
+  function autoDetectWatermark() {
+    if (!workingPixels) return;
+    pushUndo();
+
+    const w = imgWidth;
+    const h = imgHeight;
+    const mode = params.autoMode;
+    const sens = params.sensitivity; // 10..100
+
+    // Work on a downscaled analysis grid (max 720px) for speed & noise resilience
+    const maxDim = 720;
+    const scale = Math.min(1, maxDim / Math.max(w, h));
+    const aw = Math.max(16, Math.round(w * scale));
+    const ah = Math.max(16, Math.round(h * scale));
+
+    const tmpCanvas = document.createElement('canvas');
+    tmpCanvas.width = aw;
+    tmpCanvas.height = ah;
+    const tmpCtx = tmpCanvas.getContext('2d', { willReadFrequently: true });
+    tmpCtx.drawImage(outCanvas, 0, 0, aw, ah);
+    const ad = tmpCtx.getImageData(0, 0, aw, ah).data;
+
+    // Compute luminance, saturation, and local neighborhood mean (box blur)
+    const lum = new Float32Array(aw * ah);
+    const sat = new Float32Array(aw * ah);
+    for (let i = 0; i < aw * ah; i++) {
+      const o = i * 4;
+      const r = ad[o] / 255;
+      const g = ad[o + 1] / 255;
+      const b = ad[o + 2] / 255;
+      const mx = Math.max(r, g, b);
+      const mn = Math.min(r, g, b);
+      lum[i] = 0.299 * r + 0.587 * g + 0.114 * b;
+      sat[i] = mx === 0 ? 0 : (mx - mn) / mx;
+    }
+
+    // Fast integral images for local mean & local variance (rejects natural rock/foliage textures)
+    const stride = aw + 1;
+    const integ = new Float32Array(stride * (ah + 1));
+    const integSq = new Float32Array(stride * (ah + 1));
+    for (let y = 0; y < ah; y++) {
+      let rowSum = 0;
+      let rowSq = 0;
+      for (let x = 0; x < aw; x++) {
+        const v = lum[y * aw + x];
+        rowSum += v;
+        rowSq += v * v;
+        integ[(y + 1) * stride + (x + 1)] = integ[y * stride + (x + 1)] + rowSum;
+        integSq[(y + 1) * stride + (x + 1)] = integSq[y * stride + (x + 1)] + rowSq;
+      }
+    }
+    const localStats = (x, y, r) => {
+      const x0 = Math.max(0, x - r), x1 = Math.min(aw - 1, x + r);
+      const y0 = Math.max(0, y - r), y1 = Math.min(ah - 1, y + r);
+      const area = (x1 - x0 + 1) * (y1 - y0 + 1);
+      const idx11 = (y1 + 1) * stride + (x1 + 1);
+      const idx01 = y0 * stride + (x1 + 1);
+      const idx10 = (y1 + 1) * stride + x0;
+      const idx00 = y0 * stride + x0;
+      const mean = (integ[idx11] - integ[idx01] - integ[idx10] + integ[idx00]) / area;
+      const meanSq = (integSq[idx11] - integSq[idx01] - integSq[idx10] + integSq[idx00]) / area;
+      const std = Math.sqrt(Math.max(0, meanSq - mean * mean));
+      return { mean, std };
+    };
+
+    const det = new Uint8Array(aw * ah);
+    // Threshold scales inversely with sensitivity
+    const diffThresh = 0.16 - (sens / 100) * 0.11; // ~0.05 to 0.15
+    const cornerMarginX = Math.round(aw * 0.28);
+    const cornerMarginY = Math.round(ah * 0.24);
+
+    for (let y = 1; y < ah - 1; y++) {
+      for (let x = 1; x < aw - 1; x++) {
+        const idx = y * aw + x;
+        const inCornerOrEdge =
+          (x < cornerMarginX && y < cornerMarginY) ||
+          (x > aw - cornerMarginX && y < cornerMarginY) ||
+          (x < cornerMarginX && y > ah - cornerMarginY) ||
+          (x > aw - cornerMarginX && y > ah - cornerMarginY) ||
+          y > ah - Math.round(ah * 0.14);
+
+        if (mode === 'Corner Logos' && !inCornerOrEdge) continue;
+
+        const { mean: m, std } = localStats(x, y, 10);
+        const l = lum[idx];
+        const diff = Math.abs(l - m);
+
+        // Edge gradient magnitude
+        const gx = Math.abs(lum[idx + 1] - lum[idx - 1]);
+        const gy = Math.abs(lum[idx + aw] - lum[idx - aw]);
+        const grad = gx + gy;
+
+        // Reject chaotic high-entropy textures (rocks, foliage) unless in Corner Logos mode
+        const isChaoticTexture = std > 0.14 && diff < std * 1.45;
+        if (mode !== 'Corner Logos' && isChaoticTexture) continue;
+
+        if (mode === 'Tiled / Text') {
+          if (diff > diffThresh * 0.75 && sat[idx] < 0.35) {
+            det[idx] = 1;
+          }
+        } else if (mode === 'Corner Logos') {
+          if (diff > diffThresh * 0.85 || grad > diffThresh * 1.15) {
+            det[idx] = 1;
+          }
+        } else {
+          // Smart Scan: corner logos OR semi-transparent text/strokes on smoother regions
+          if (inCornerOrEdge && (diff > diffThresh * 0.9 || grad > diffThresh * 1.2)) {
+            det[idx] = 1;
+          } else if (diff > diffThresh * 0.8 && sat[idx] < 0.32 && (grad > 0.035 || diff > diffThresh * 1.15)) {
+            det[idx] = 1;
+          }
+        }
+      }
+    }
+
+    // Connected-component filter: remove tiny isolated speckles (< 6px) and giant regions (> 18% of image)
+    const visited = new Uint8Array(aw * ah);
+    const filtered = new Uint8Array(aw * ah);
+    const maxCompArea = Math.round(aw * ah * 0.16);
+    const queue = new Int32Array(aw * ah);
+
+    for (let i = 0; i < aw * ah; i++) {
+      if (det[i] && !visited[i]) {
+        let head = 0, tail = 0;
+        queue[tail++] = i;
+        visited[i] = 1;
+        const comp = [];
+
+        while (head < tail) {
+          const cur = queue[head++];
+          comp.push(cur);
+          const cx = cur % aw;
+          const cy = (cur / aw) | 0;
+          for (let dy = -1; dy <= 1; dy++) {
+            for (let dx = -1; dx <= 1; dx++) {
+              if (dx === 0 && dy === 0) continue;
+              const nx = cx + dx, ny = cy + dy;
+              if (nx >= 0 && nx < aw && ny >= 0 && ny < ah) {
+                const ni = ny * aw + nx;
+                if (det[ni] && !visited[ni]) {
+                  visited[ni] = 1;
+                  queue[tail++] = ni;
+                }
+              }
+            }
+          }
+        }
+
+        if (comp.length >= 6 && comp.length <= maxCompArea) {
+          for (let k = 0; k < comp.length; k++) {
+            filtered[comp[k]] = 1;
+          }
+        }
+      }
+    }
+
+    // Dilate detected mask by 3px on analysis grid to cover anti-aliased fringes
+    const dilated = new Uint8Array(aw * ah);
+    const dilR = 3;
+    for (let y = 0; y < ah; y++) {
+      for (let x = 0; x < aw; x++) {
+        if (!filtered[y * aw + x]) continue;
+        const x0 = Math.max(0, x - dilR), x1 = Math.min(aw - 1, x + dilR);
+        const y0 = Math.max(0, y - dilR), y1 = Math.min(ah - 1, y + dilR);
+        for (let ny = y0; ny <= y1; ny++) {
+          for (let nx = x0; nx <= x1; nx++) {
+            dilated[ny * aw + nx] = 255;
+          }
+        }
+      }
+    }
+
+    // Map back to full-res maskData
+    let count = 0;
+    for (let y = 0; y < h; y++) {
+      const ay = Math.min(ah - 1, Math.floor((y / h) * ah));
+      const row = y * w;
+      const aRow = ay * aw;
+      for (let x = 0; x < w; x++) {
+        const ax = Math.min(aw - 1, Math.floor((x / w) * aw));
+        if (dilated[aRow + ax] > 0) {
+          maskData[row + x] = 255;
+          count++;
+        }
+      }
+    }
+
+    renderMaskOverlay();
+    updateButtons();
+    if (count === 0) {
+      setStatus('No watermark auto-detected — try higher Sensitivity or Brush', 100);
+    } else {
+      const pct = ((count / (w * h)) * 100).toFixed(1);
+      setStatus(`Auto-masked ${pct}% — refine with Brush or click Remove`, 100);
+    }
+    return count;
+  }
+
+  // =========================================================
+  // MULTI-SCALE COARSE-TO-FINE INPAINTING ENGINE
+  // =========================================================
+  function inpaintLevel(pixels, mask, w, h, iterations) {
+    // 1. Onion-peel boundary initialization (Fast Marching style inward fill)
+    const known = new Uint8Array(w * h);
+    const dist = new Float32Array(w * h);
+    const frontier = [];
+
+    for (let i = 0; i < w * h; i++) {
+      if (mask[i] === 0) {
+        known[i] = 1;
+        dist[i] = 0;
+      } else {
+        dist[i] = 1e9;
+      }
+    }
+
+    // Find initial boundary pixels inside the mask
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const idx = y * w + x;
+        if (known[idx]) continue;
+        let hasKnownNeighbor = false;
+        if (x > 0 && known[idx - 1]) hasKnownNeighbor = true;
+        else if (x < w - 1 && known[idx + 1]) hasKnownNeighbor = true;
+        else if (y > 0 && known[idx - w]) hasKnownNeighbor = true;
+        else if (y < h - 1 && known[idx + w]) hasKnownNeighbor = true;
+        if (hasKnownNeighbor) {
+          frontier.push(idx);
+          dist[idx] = 1;
+        }
+      }
+    }
+
+    // Peel layers inward
+    const offsets = [
+      [-1, 0, 1.0], [1, 0, 1.0], [0, -1, 1.0], [0, 1, 1.0],
+      [-1, -1, 0.707], [1, -1, 0.707], [-1, 1, 0.707], [1, 1, 0.707]
+    ];
+
+    let head = 0;
+    while (head < frontier.length) {
+      const idx = frontier[head++];
+      if (known[idx]) continue;
+      const x = idx % w;
+      const y = (idx / w) | 0;
+
+      let sr = 0, sg = 0, sb = 0, sw = 0;
+      for (let k = 0; k < offsets.length; k++) {
+        const nx = x + offsets[k][0];
+        const ny = y + offsets[k][1];
+        if (nx >= 0 && nx < w && ny >= 0 && ny < h) {
+          const ni = ny * w + nx;
+          if (known[ni]) {
+            const wt = offsets[k][2];
+            const no = ni * 4;
+            sr += pixels[no] * wt;
+            sg += pixels[no + 1] * wt;
+            sb += pixels[no + 2] * wt;
+            sw += wt;
+          } else if (dist[ni] > dist[idx] + 1) {
+            dist[ni] = dist[idx] + 1;
+            frontier.push(ni);
+          }
+        }
+      }
+
+      if (sw > 0) {
+        const o = idx * 4;
+        pixels[o] = sr / sw;
+        pixels[o + 1] = sg / sw;
+        pixels[o + 2] = sb / sw;
+        pixels[o + 3] = 255;
+        known[idx] = 1;
+      }
+    }
+
+    // 2. Iterative harmonic/Laplacian relaxation for smooth gradient continuity
+    const maskedIndices = [];
+    for (let i = 0; i < w * h; i++) {
+      if (mask[i] > 0) maskedIndices.push(i);
+    }
+
+    for (let iter = 0; iter < iterations; iter++) {
+      for (let m = 0; m < maskedIndices.length; m++) {
+        const idx = maskedIndices[m];
+        const x = idx % w;
+        const y = (idx / w) | 0;
+        let sr = 0, sg = 0, sb = 0, sw = 0;
+
+        for (let k = 0; k < offsets.length; k++) {
+          const nx = x + offsets[k][0];
+          const ny = y + offsets[k][1];
+          if (nx >= 0 && nx < w && ny >= 0 && ny < h) {
+            const wt = offsets[k][2];
+            const no = (ny * w + nx) * 4;
+            sr += pixels[no] * wt;
+            sg += pixels[no + 1] * wt;
+            sb += pixels[no + 2] * wt;
+            sw += wt;
+          }
+        }
+        if (sw > 0) {
+          const o = idx * 4;
+          pixels[o] = sr / sw;
+          pixels[o + 1] = sg / sw;
+          pixels[o + 2] = sb / sw;
+        }
+      }
+    }
+  }
+
+  function downsampleRegion(srcPx, srcMask, w, h) {
+    const nw = Math.max(2, Math.floor(w / 2));
+    const nh = Math.max(2, Math.floor(h / 2));
+    const outPx = new Float32Array(nw * nh * 4);
+    const outMask = new Uint8Array(nw * nh);
+
+    for (let y = 0; y < nh; y++) {
+      const sy = y * 2;
+      for (let x = 0; x < nw; x++) {
+        const sx = x * 2;
+        let sr = 0, sg = 0, sb = 0, knownCount = 0;
+        let hasMask = 0;
+        for (let dy = 0; dy < 2; dy++) {
+          for (let dx = 0; dx < 2; dx++) {
+            const px = Math.min(w - 1, sx + dx);
+            const py = Math.min(h - 1, sy + dy);
+            const idx = py * w + px;
+            if (srcMask[idx] === 0) {
+              const o = idx * 4;
+              sr += srcPx[o];
+              sg += srcPx[o + 1];
+              sb += srcPx[o + 2];
+              knownCount++;
+            } else {
+              hasMask = 1;
+            }
+          }
+        }
+        const di = y * nw + x;
+        const doff = di * 4;
+        if (knownCount > 0) {
+          outPx[doff] = sr / knownCount;
+          outPx[doff + 1] = sg / knownCount;
+          outPx[doff + 2] = sb / knownCount;
+          outPx[doff + 3] = 255;
+          outMask[di] = 0;
+        } else {
+          outMask[di] = hasMask ? 255 : 0;
+        }
+      }
+    }
+    return { pixels: outPx, mask: outMask, w: nw, h: nh };
+  }
+
+  function upsampleInto(coarsePx, cw, ch, finePx, fineMask, fw, fh) {
+    for (let y = 0; y < fh; y++) {
+      const cy = Math.min(ch - 1, (y / fh) * ch);
+      const y0 = Math.floor(cy);
+      const y1 = Math.min(ch - 1, y0 + 1);
+      const fy = cy - y0;
+      for (let x = 0; x < fw; x++) {
+        const idx = y * fw + x;
+        if (fineMask[idx] === 0) continue;
+        const cx = Math.min(cw - 1, (x / fw) * cw);
+        const x0 = Math.floor(cx);
+        const x1 = Math.min(cw - 1, x0 + 1);
+        const fx = cx - x0;
+
+        const i00 = (y0 * cw + x0) * 4;
+        const i10 = (y0 * cw + x1) * 4;
+        const i01 = (y1 * cw + x0) * 4;
+        const i11 = (y1 * cw + x1) * 4;
+
+        const o = idx * 4;
+        for (let c = 0; c < 3; c++) {
+          const top = coarsePx[i00 + c] * (1 - fx) + coarsePx[i10 + c] * fx;
+          const bot = coarsePx[i01 + c] * (1 - fx) + coarsePx[i11 + c] * fx;
+          finePx[o + c] = top * (1 - fy) + bot * fy;
+        }
+        finePx[o + 3] = 255;
+      }
+    }
+  }
+
+  async function runWatermarkRemoval() {
+    if (!workingPixels || !maskHasPixels()) return;
+
+    showLoader(true, 'Removing watermark...');
+    setStatus('Inpainting masked region...', 35);
+    await new Promise((r) => requestAnimationFrame(r));
+
+    const t0 = performance.now();
+
+    // Find tight bounding box of masked pixels + padding for fast processing
+    let minX = imgWidth, minY = imgHeight, maxX = 0, maxY = 0;
+    for (let y = 0; y < imgHeight; y++) {
+      const row = y * imgWidth;
+      for (let x = 0; x < imgWidth; x++) {
+        if (maskData[row + x] > 0) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+
+    const pad = 28;
+    const x0 = Math.max(0, minX - pad);
+    const y0 = Math.max(0, minY - pad);
+    const x1 = Math.min(imgWidth - 1, maxX + pad);
+    const y1 = Math.min(imgHeight - 1, maxY + pad);
+    const bw = x1 - x0 + 1;
+    const bh = y1 - y0 + 1;
+
+    // Extract ROI into Float32Array and dilate mask by 2px to eliminate anti-aliased watermark halos
+    const roiPx = new Float32Array(bw * bh * 4);
+    const rawRoiMask = new Uint8Array(bw * bh);
+    const roiMask = new Uint8Array(bw * bh);
+    for (let y = 0; y < bh; y++) {
+      for (let x = 0; x < bw; x++) {
+        const si = (y0 + y) * imgWidth + (x0 + x);
+        const di = y * bw + x;
+        rawRoiMask[di] = maskData[si];
+        const so = si * 4;
+        const doff = di * 4;
+        roiPx[doff] = workingPixels[so];
+        roiPx[doff + 1] = workingPixels[so + 1];
+        roiPx[doff + 2] = workingPixels[so + 2];
+        roiPx[doff + 3] = 255;
+      }
+    }
+
+    for (let y = 0; y < bh; y++) {
+      for (let x = 0; x < bw; x++) {
+        if (!rawRoiMask[y * bw + x]) continue;
+        const dx0 = Math.max(0, x - 2), dx1 = Math.min(bw - 1, x + 2);
+        const dy0 = Math.max(0, y - 2), dy1 = Math.min(bh - 1, y + 2);
+        for (let ny = dy0; ny <= dy1; ny++) {
+          for (let nx = dx0; nx <= dx1; nx++) {
+            roiMask[ny * bw + nx] = 255;
+          }
+        }
+      }
+    }
+
+    // Build up to 5-level pyramid for coarse-to-fine inpainting
+    const levels = [{ pixels: roiPx, mask: roiMask, w: bw, h: bh }];
+    for (let l = 0; l < 4; l++) {
+      const prev = levels[levels.length - 1];
+      if (Math.min(prev.w, prev.h) < 12) break;
+      levels.push(downsampleRegion(prev.pixels, prev.mask, prev.w, prev.h));
+    }
+
+    // Solve coarsest level completely
+    const coarsest = levels[levels.length - 1];
+    inpaintLevel(coarsest.pixels, coarsest.mask, coarsest.w, coarsest.h, 32);
+
+    // Propagate coarse-to-fine
+    for (let l = levels.length - 2; l >= 0; l--) {
+      const fine = levels[l];
+      const coarse = levels[l + 1];
+      upsampleInto(coarse.pixels, coarse.w, coarse.h, fine.pixels, fine.mask, fine.w, fine.h);
+      const maskedIndices = [];
+      for (let i = 0; i < fine.w * fine.h; i++) {
+        if (fine.mask[i] > 0) maskedIndices.push(i);
+      }
+      const iters = l === 0 ? 16 : 20;
+      const w = fine.w, h = fine.h, px = fine.pixels;
+      for (let iter = 0; iter < iters; iter++) {
+        for (let m = 0; m < maskedIndices.length; m++) {
+          const idx = maskedIndices[m];
+          const x = idx % w;
+          const y = (idx / w) | 0;
+          let sr = 0, sg = 0, sb = 0, cnt = 0;
+          if (x > 0) { const o = (idx - 1) * 4; sr += px[o]; sg += px[o + 1]; sb += px[o + 2]; cnt++; }
+          if (x < w - 1) { const o = (idx + 1) * 4; sr += px[o]; sg += px[o + 1]; sb += px[o + 2]; cnt++; }
+          if (y > 0) { const o = (idx - w) * 4; sr += px[o]; sg += px[o + 1]; sb += px[o + 2]; cnt++; }
+          if (y < h - 1) { const o = (idx + w) * 4; sr += px[o]; sg += px[o + 1]; sb += px[o + 2]; cnt++; }
+          if (cnt > 0) {
+            const o = idx * 4;
+            px[o] = sr / cnt;
+            px[o + 1] = sg / cnt;
+            px[o + 2] = sb / cnt;
+          }
+        }
+      }
+    }
+
+    // Estimate local micro-grain from clean border pixels around the mask
+    let grainAmp = 0;
+    if (params.grain === 'On') {
+      let diffSum = 0, diffCnt = 0;
+      for (let y = 1; y < bh - 1; y += 2) {
+        for (let x = 1; x < bw - 1; x += 2) {
+          const idx = y * bw + x;
+          if (roiMask[idx] === 0 && roiMask[idx - 1] === 0) {
+            const o1 = idx * 4, o2 = (idx - 1) * 4;
+            diffSum += Math.abs(roiPx[o1] - roiPx[o2]);
+            diffCnt++;
+          }
+        }
+      }
+      grainAmp = diffCnt > 0 ? Math.min(10, (diffSum / diffCnt) * 0.9) : 0;
+    }
+
+    // Write repaired ROI back into workingPixels (with 1px soft edge feather)
+    for (let y = 0; y < bh; y++) {
+      for (let x = 0; x < bw; x++) {
+        const di = y * bw + x;
+        if (roiMask[di] === 0) continue;
+        const si = (y0 + y) * imgWidth + (x0 + x);
+        const so = si * 4;
+        const doff = di * 4;
+
+        let noise = 0;
+        if (grainAmp > 0.5) {
+          noise = (Math.random() - 0.5) * grainAmp;
+        }
+        workingPixels[so] = Math.max(0, Math.min(255, Math.round(roiPx[doff] + noise)));
+        workingPixels[so + 1] = Math.max(0, Math.min(255, Math.round(roiPx[doff + 1] + noise)));
+        workingPixels[so + 2] = Math.max(0, Math.min(255, Math.round(roiPx[doff + 2] + noise)));
+      }
+    }
+
+    // Clear mask after removal so user can immediately see clean result or paint another spot
+    maskData.fill(0);
+    renderMaskOverlay();
+    renderWorkingCanvas();
+    updateButtons();
+
+    const elapsed = ((performance.now() - t0) / 1000).toFixed(2);
+    setStatus(`Watermark removed in ${elapsed}s`, 100);
+    showLoader(false);
+  }
+
+  // =========================================================
+  // FILE LOADING & EXPORT
+  // =========================================================
+  async function loadImageFile(file) {
+    if (!file || !file.type.startsWith('image/')) {
+      setStatus('Please upload an image file', 0, true);
+      return;
+    }
+
+    sourceFilename = (file.name || 'unmark').replace(/\.[^/.]+$/, '');
+    const objectUrl = URL.createObjectURL(file);
+
+    try {
+      const img = new Image();
+      img.src = objectUrl;
+      await img.decode();
+
+      imgWidth = img.naturalWidth;
+      imgHeight = img.naturalHeight;
+
+      outCanvas.width = imgWidth;
+      outCanvas.height = imgHeight;
+      origCanvas.width = imgWidth;
+      origCanvas.height = imgHeight;
+      maskCanvas.width = imgWidth;
+      maskCanvas.height = imgHeight;
+
+      outCtx.drawImage(img, 0, 0, imgWidth, imgHeight);
+      origCtx.drawImage(img, 0, 0, imgWidth, imgHeight);
+
+      originalPixels = new Uint8ClampedArray(outCtx.getImageData(0, 0, imgWidth, imgHeight).data);
+      workingPixels = new Uint8ClampedArray(originalPixels);
+      maskData = new Uint8Array(imgWidth * imgHeight);
+      maskUndoStack = [];
+
+      renderMaskOverlay();
+      updateCompareView();
+      stage.classList.add('has-source');
+      updateButtons();
+
+      setStatus('Loaded — Paint or Auto-Detect', 100);
+      metaInfo.innerHTML = `<strong>${imgWidth} &times; ${imgHeight} px</strong> &bull; Full Resolution<br />Paint mask or click Auto-Detect.`;
+    } catch (err) {
+      console.error(err);
+      setStatus(`Error: ${err.message || 'Could not load image'}`, 0, true);
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
+  }
+
+  async function downloadCanvas(mime, ext) {
+    if (!workingPixels) return;
+    if (maskHasPixels()) {
+      await runWatermarkRemoval();
+    }
+    outCanvas.toBlob((blob) => {
+      if (!blob) return;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${sourceFilename}-unmarked.${ext}`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }, mime, 1.0);
+  }
+
+  // =========================================================
+  // POINTER / BRUSH / BOX INTERACTIONS
+  // =========================================================
+  maskCanvas.addEventListener('pointerdown', (e) => {
+    if (!workingPixels || params.compare !== 'Result') return;
+    e.preventDefault();
+    maskCanvas.setPointerCapture(e.pointerId);
+    pushUndo();
+    isDrawing = true;
+    const pt = getCanvasCoords(e.clientX, e.clientY);
+
+    if (params.tool === 'Box') {
+      boxStart = { clientX: e.clientX, clientY: e.clientY, pt };
+      boxPreview.style.display = 'block';
+    } else {
+      lastPt = pt;
+      paintBrushCircle(pt.x, pt.y, params.brushSize, params.tool === 'Eraser');
+      renderMaskOverlay();
+    }
+  });
+
+  maskCanvas.addEventListener('pointermove', (e) => {
+    if (workingPixels && params.compare === 'Result' && params.tool !== 'Box') {
+      const rect = maskCanvas.getBoundingClientRect();
+      const displayScale = rect.width / imgWidth;
+      const d = Math.max(8, params.brushSize * 2 * displayScale);
+      brushCursor.style.display = 'block';
+      brushCursor.style.width = `${d}px`;
+      brushCursor.style.height = `${d}px`;
+      brushCursor.style.left = `${e.clientX}px`;
+      brushCursor.style.top = `${e.clientY}px`;
+      brushCursor.classList.toggle('eraser', params.tool === 'Eraser');
+    } else {
+      brushCursor.style.display = 'none';
+    }
+
+    if (!isDrawing) return;
+    const pt = getCanvasCoords(e.clientX, e.clientY);
+
+    if (params.tool === 'Box' && boxStart) {
+      const sRect = stageInner.getBoundingClientRect();
+      const x0 = Math.min(boxStart.clientX, e.clientX) - sRect.left;
+      const y0 = Math.min(boxStart.clientY, e.clientY) - sRect.top;
+      const bw = Math.abs(e.clientX - boxStart.clientX);
+      const bh = Math.abs(e.clientY - boxStart.clientY);
+      boxPreview.style.left = `${x0}px`;
+      boxPreview.style.top = `${y0}px`;
+      boxPreview.style.width = `${bw}px`;
+      boxPreview.style.height = `${bh}px`;
+    } else if (lastPt) {
+      paintBrushLine(lastPt, pt, params.brushSize, params.tool === 'Eraser');
+      lastPt = pt;
+      renderMaskOverlay();
+    }
+  });
+
+  maskCanvas.addEventListener('pointerleave', () => {
+    brushCursor.style.display = 'none';
+  });
+
+  const finishStroke = (e) => {
+    if (!isDrawing) return;
+    isDrawing = false;
+    if (params.tool === 'Box' && boxStart) {
+      const pt = getCanvasCoords(e.clientX, e.clientY);
+      paintBox(boxStart.pt, pt, false);
+      boxPreview.style.display = 'none';
+      boxStart = null;
+      renderMaskOverlay();
+    }
+    lastPt = null;
+    updateButtons();
+  };
+
+  maskCanvas.addEventListener('pointerup', finishStroke);
+  maskCanvas.addEventListener('pointercancel', finishStroke);
+
+  // Split compare drag
+  const updateSplit = (clientX) => {
+    const rect = stageInner.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    splitRatio = Math.max(0.02, Math.min(0.98, (clientX - rect.left) / rect.width));
+    updateCompareView();
+  };
+  splitLine.addEventListener('pointerdown', (e) => {
+    draggingSplit = true;
+    splitLine.setPointerCapture(e.pointerId);
+    updateSplit(e.clientX);
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (draggingSplit) updateSplit(e.clientX);
+  });
+  window.addEventListener('pointerup', () => { draggingSplit = false; });
+
+  // Button & Shortcut bindings
+  btnUpload.onclick = () => fileInput.click();
+  btnDropUpload.onclick = () => fileInput.click();
+  fileInput.addEventListener('change', (e) => {
+    if (e.target.files[0]) loadImageFile(e.target.files[0]);
+    fileInput.value = '';
+  });
+
+  btnAutoDetect.onclick = () => autoDetectWatermark();
+  btnAutoRemove.onclick = async () => {
+    const count = autoDetectWatermark();
+    if (count > 0) {
+      await runWatermarkRemoval();
+    }
+  };
+  btnRemove.onclick = () => runWatermarkRemoval();
+  btnUndo.onclick = () => {
+    if (maskUndoStack.length === 0) return;
+    maskData = maskUndoStack.pop();
+    renderMaskOverlay();
+    updateButtons();
+  };
+  btnClearMask.onclick = () => {
+    if (!maskData) return;
+    pushUndo();
+    maskData.fill(0);
+    renderMaskOverlay();
+    updateButtons();
+  };
+  btnResetImage.onclick = () => {
+    if (!originalPixels) return;
+    workingPixels = new Uint8ClampedArray(originalPixels);
+    maskData.fill(0);
+    maskUndoStack = [];
+    renderWorkingCanvas();
+    renderMaskOverlay();
+    updateButtons();
+    setStatus('Reset to original image', 100);
+  };
+
+  btnExportPng.onclick = () => downloadCanvas('image/png', 'png');
+  btnExportWebp.onclick = () => downloadCanvas('image/webp', 'webp');
+  btnCopy.onclick = async () => {
+    if (!workingPixels) return;
+    if (maskHasPixels()) {
+      await runWatermarkRemoval();
+    }
+    try {
+      const blob = await new Promise((resolve) => outCanvas.toBlob(resolve, 'image/png'));
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+      const orig = btnCopy.textContent;
+      btnCopy.textContent = 'Copied!';
+      setTimeout(() => { btnCopy.textContent = orig; }, 1500);
+    } catch (_) {
+      setStatus('Clipboard copy blocked by browser', 100, true);
+    }
+  };
+
+  // Drag & Drop + Paste + Ctrl+Z
+  ['dragenter', 'dragover'].forEach((ev) => {
+    stage.addEventListener(ev, (e) => { e.preventDefault(); stage.classList.add('dragging'); });
+  });
+  ['dragleave', 'drop'].forEach((ev) => {
+    stage.addEventListener(ev, (e) => { e.preventDefault(); stage.classList.remove('dragging'); });
+  });
+  stage.addEventListener('drop', (e) => {
+    const f = e.dataTransfer?.files?.[0];
+    if (f) loadImageFile(f);
+  });
+  window.addEventListener('paste', (e) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    for (const item of items) {
+      if (item.type.startsWith('image/')) {
+        const f = item.getAsFile();
+        if (f) loadImageFile(f);
+        break;
+      }
+    }
+  });
+  window.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+      e.preventDefault();
+      btnUndo.click();
+    }
+  });
+
+  // Mount ArtKit Controls
+  ArtKit.mountChoice(document.getElementById('ctrl-autoMode'), {
+    key: 'autoMode',
+    label: 'Detection Mode',
+    options: ['Smart Scan', 'Corner Logos', 'Tiled / Text'],
+    value: 'Smart Scan',
+    params,
+  });
+
+  ArtKit.mountSlider(document.getElementById('ctrl-sensitivity'), {
+    key: 'sensitivity',
+    label: 'Sensitivity',
+    min: 10,
+    max: 100,
+    step: 5,
+    value: 55,
+    params,
+  });
+
+  ArtKit.mountChoice(document.getElementById('ctrl-tool'), {
+    key: 'tool',
+    label: 'Tool',
+    options: ['Brush', 'Box', 'Eraser'],
+    value: 'Brush',
+    params,
+  });
+
+  ArtKit.mountSlider(document.getElementById('ctrl-brushSize'), {
+    key: 'brushSize',
+    label: 'Brush Radius (px)',
+    min: 4,
+    max: 120,
+    step: 2,
+    value: 28,
+    params,
+  });
+
+  ArtKit.mountChoice(document.getElementById('ctrl-grain'), {
+    key: 'grain',
+    label: 'Texture Match',
+    options: ['On', 'Off'],
+    value: 'On',
+    params,
+  });
+
+  ArtKit.mountChoice(document.getElementById('ctrl-compare'), {
+    key: 'compare',
+    label: 'Preview',
+    options: ['Result', 'Split', 'Original'],
+    value: 'Result',
+    params,
+    onChange: () => updateCompareView(),
+  });
+})();
+</script>
+
+<!-- Floating Navigation Dock -->
+<div class="floating-dock">
+  <a href="javascript:history.back()" class="dock-item" title="Back">
+    <svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+  </a>
+  <a href="../index.html#hero" class="dock-item" title="Home">
+    <svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+  </a>
+  <a href="https://github.com/ajaykumarreddy-k" class="dock-item" title="GitHub" target="_blank">
+    <svg viewBox="0 0 24 24"><path d="M12 2A10 10 0 0 0 2 12c0 4.42 2.87 8.17 6.84 9.5.5.08.66-.23.66-.5v-1.69c-2.77.6-3.36-1.34-3.36-1.34-.45-1.15-1.11-1.46-1.11-1.46-.9-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.87 1.52 2.34 1.07 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.55-1.11-4.55-4.92 0-1.11.38-2 1.03-2.71-.1-.25-.45-1.29.1-2.64 0 0 .84-.27 2.75 1.02.79-.22 1.65-.33 2.5-.33.85 0 1.71.11 2.5.33 1.91-1.29 2.75-1.02 2.75-1.02.55 1.35.2 2.39.1 2.64.65.71 1.03 1.6 1.03 2.71 0 3.82-2.34 4.66-4.57 4.91.36.31.69.92.69 1.85V21c0 .27.16.59.67.5C19.14 20.16 22 16.42 22 12A10 10 0 0 0 12 2z"/></svg>
+  </a>
+  <a href="https://www.linkedin.com/in/ajay-kumar-reddy-krishnareddy-gari-a4885b282/" class="dock-item" title="LinkedIn" target="_blank">
+    <svg viewBox="0 0 24 24"><path d="M19 0h-14c-2.761 0-5 2.239-5 5v14c0 2.761 2.239 5 5 5h14c2.762 0 5-2.239 5-5v-14c0-2.761-2.238-5-5-5zm-11 19h-3v-11h3v11zm-1.5-12.268c-.966 0-1.75-.79-1.75-1.764s.784-1.764 1.75-1.764 1.75.79 1.75 1.764-.783 1.764-1.75 1.764zm13.5 12.268h-3v-5.604c0-3.368-4-3.113-4 0v5.604h-3v-11h3v1.765c1.396-2.586 7-2.777 7 2.476v6.759z"/></svg>
+  </a>
+  <a href="mailto:ajaykumarreddykrishnareddygari@gmail.com" class="dock-item" title="Email">
+    <svg viewBox="0 0 24 24"><path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/></svg>
+  </a>
+</div>
+</body>
+</html>

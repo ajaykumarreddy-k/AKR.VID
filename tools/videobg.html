@@ -1,0 +1,970 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Rotoscope — AKR.VID</title>
+  <link rel="stylesheet" href="../styles.css" />
+  <link rel="canonical" href="https://akrvid.vercel.app/tools/videobg.html" />
+  <meta name="description" content="100% client-side frame-by-frame AI video background remover on AKR.VID. Export transparent or green-screen WebM videos directly in your browser." />
+  <meta property="og:title" content="Rotoscope - AKR.VID" />
+  <meta property="og:description" content="Client-side frame-by-frame AI video background removal and WebM renderer." />
+  <meta property="og:image" content="https://akrvid.vercel.app/images/Tonekit.png" />
+  <meta property="og:url" content="https://akrvid.vercel.app/tools/videobg.html" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Rotoscope",
+    "applicationCategory": "MultimediaApplication",
+    "operatingSystem": "Web",
+    "url": "https://akrvid.vercel.app/tools/videobg.html"
+  }
+  </script>
+  <style>
+    .status-box {
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      background: #f5f5f5;
+      font-size: 12px;
+      line-height: 1.4;
+    }
+    .status-box.is-error {
+      background: #fee2e2;
+      border-color: var(--danger);
+      color: #7f1d1d;
+    }
+    .status-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 900;
+      text-transform: uppercase;
+      font-size: 11px;
+      margin-bottom: 6px;
+      gap: 6px;
+    }
+    .status-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .status-pill {
+      font-family: var(--mono);
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: #000;
+      color: #fff;
+    }
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      background: #d4d4d4;
+      border: 1.5px solid #000;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: #1500FF;
+      transition: width 0.15s ease;
+    }
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .btn-row .btn {
+      margin-bottom: 0;
+      font-size: 12px;
+      padding: 8px 10px;
+    }
+    .btn.accent-blue {
+      background: #1500FF;
+      color: #fff;
+      border-color: #000;
+    }
+    .btn.accent-blue:hover:not(:disabled) {
+      background: #000;
+      color: #fff;
+    }
+    .btn.danger {
+      border-color: var(--danger);
+      color: #b91c1c;
+    }
+    .btn.danger:hover:not(:disabled) {
+      background: var(--danger);
+      color: #fff;
+    }
+    .btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+    .btn:disabled:hover {
+      background: transparent;
+      color: var(--text);
+    }
+    .btn.primary:disabled:hover {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    /* Stage */
+    .stage-inner {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      max-width: calc(100% - 48px);
+      max-height: calc(100% - 64px);
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+    .tool-stage.has-source .stage-inner {
+      opacity: 1;
+    }
+    .checkerboard {
+      background-color: #ffffff;
+      background-image:
+        linear-gradient(45deg, #d9d9d9 25%, transparent 25%),
+        linear-gradient(-45deg, #d9d9d9 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #d9d9d9 75%),
+        linear-gradient(-45deg, transparent 75%, #d9d9d9 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+    }
+    .stage-inner canvas,
+    .stage-inner video {
+      display: block;
+      max-width: 100%;
+      max-height: calc(100vh - 76px);
+      width: auto;
+      height: auto;
+      object-fit: contain;
+    }
+    .rendered-video {
+      display: none;
+      width: 100%;
+      height: 100%;
+    }
+    .rendered-video.active {
+      display: block;
+    }
+    .canvas-hidden {
+      display: none !important;
+    }
+
+    .stage-badge {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      background: rgba(0, 0, 0, 0.82);
+      color: #fff;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      pointer-events: none;
+      display: none;
+      z-index: 15;
+    }
+    .stage-badge.active {
+      display: block;
+    }
+
+    .drop-hint-card {
+      background: rgba(255, 255, 255, 0.96);
+      color: #000;
+      border: 4px solid #000;
+      border-radius: 20px;
+      padding: 28px 36px;
+      max-width: 440px;
+      box-shadow: 8px 8px 0 #000;
+      pointer-events: auto;
+    }
+    .drop-hint-card h2 {
+      margin: 0 0 8px;
+      font-size: 22px;
+      font-weight: 900;
+      text-transform: uppercase;
+    }
+    .drop-hint-card p {
+      margin: 0 0 16px;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .meta-footer {
+      margin-top: 14px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: #444;
+      border-top: 2px solid #e5e5e5;
+      padding-top: 10px;
+    }
+  </style>
+</head>
+<body>
+
+<div class="tool-shell">
+  <aside class="tool-sidebar">
+    <h1 class="tool-logo">ROTOSCOPE</h1>
+    <a class="tool-back" href="../index.html">&larr; All tools</a>
+
+    <div class="status-box" id="statusBox">
+      <div class="status-head">
+        <span id="statusLabel">Preloading AI...</span>
+        <div class="status-actions">
+          <span class="status-pill" id="backendPill">CLIENT</span>
+        </div>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill" id="progressFill"></div>
+      </div>
+    </div>
+
+    <input type="file" id="fileInput" accept="video/*" hidden />
+    <button class="btn primary" id="btnUpload">Upload Video</button>
+
+    <button class="btn accent-blue" id="btnRenderAll" disabled>Remove BG &amp; Render</button>
+    <button class="btn danger hidden" id="btnStopRender">Stop &amp; Export So Far</button>
+    <button class="btn" id="btnDownloadWebm" disabled>Download WebM</button>
+
+    <div class="section-label">Frame Scrub &amp; Test</div>
+    <div id="ctrl-scrub"></div>
+    <button class="btn" id="btnPreviewFrame" disabled>Test Current Frame</button>
+
+    <div class="section-label">AI &amp; Video Settings</div>
+    <div id="ctrl-modelType"></div>
+    <div id="ctrl-fps"></div>
+    <div id="ctrl-maxRes"></div>
+
+    <div class="section-label">Matte &amp; Background</div>
+    <div id="ctrl-bgMode"></div>
+    <div id="ctrl-cutoff"></div>
+    <div id="ctrl-feather"></div>
+    <div id="ctrl-temporal"></div>
+
+    <div class="meta-footer" id="metaInfo">
+      100% client-side AI video BG remover.<br />
+      Processes frame-by-frame &amp; renders WebM.
+    </div>
+  </aside>
+
+  <main class="tool-stage" id="stage">
+    <div class="stage-inner checkerboard" id="stageInner">
+      <canvas id="canvas"></canvas>
+      <video id="renderedVideo" class="rendered-video" controls loop playsinline></video>
+      <div class="stage-badge" id="stageBadge">Frame 0 / 0</div>
+    </div>
+
+    <div class="drop-hint">
+      <div class="drop-hint-card">
+        <h2>Video BG Remover</h2>
+        <p>Drop any MP4, WebM, or MOV video here. AI removes the background <strong>frame by frame</strong> in your browser and renders a clean video.</p>
+        <button class="btn primary" id="btnDropUpload" type="button">Choose Video</button>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="../js/engine.js"></script>
+<script type="module">
+  import { AutoModel, AutoProcessor, RawImage, env } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.4.2';
+
+  env.allowLocalModels = false;
+  if (env.backends?.onnx?.wasm) {
+    env.backends.onnx.wasm.numThreads = 1;
+  }
+
+  const MODELS = {
+    'Fast (MODNet)': { id: 'Xenova/modnet', custom: false },
+    'Studio (RMBG-1.4)': { id: 'briaai/RMBG-1.4', custom: true },
+  };
+
+  // DOM refs
+  const stage = document.getElementById('stage');
+  const statusBox = document.getElementById('statusBox');
+  const statusLabel = document.getElementById('statusLabel');
+  const backendPill = document.getElementById('backendPill');
+  const progressFill = document.getElementById('progressFill');
+  const metaInfo = document.getElementById('metaInfo');
+  const stageBadge = document.getElementById('stageBadge');
+
+  const fileInput = document.getElementById('fileInput');
+  const btnUpload = document.getElementById('btnUpload');
+  const btnDropUpload = document.getElementById('btnDropUpload');
+  const btnRenderAll = document.getElementById('btnRenderAll');
+  const btnStopRender = document.getElementById('btnStopRender');
+  const btnDownloadWebm = document.getElementById('btnDownloadWebm');
+  const btnPreviewFrame = document.getElementById('btnPreviewFrame');
+
+  const outCanvas = document.getElementById('canvas');
+  const outCtx = outCanvas.getContext('2d', { willReadFrequently: true, alpha: true });
+  const renderedVideoEl = document.getElementById('renderedVideo');
+
+  // Offscreen canvases
+  const srcCanvas = document.createElement('canvas');
+  const srcCtx = srcCanvas.getContext('2d', { willReadFrequently: true });
+  const maskCanvas = document.createElement('canvas');
+  const maskCtx = maskCanvas.getContext('2d', { willReadFrequently: true });
+  const featherCanvas = document.createElement('canvas');
+  const featherCtx = featherCanvas.getContext('2d', { willReadFrequently: true });
+
+  // State
+  let sourceVideo = null;
+  let sourceUrl = null;
+  let sourceFilename = 'rotoscope';
+  let vidWidth = 0;
+  let vidHeight = 0;
+  let vidDuration = 0;
+
+  let loadedModelKey = null;
+  let model = null;
+  let processor = null;
+  let modelPromise = null;
+  let activeDevice = 'wasm';
+
+  let isProcessing = false;
+  let stopRequested = false;
+  let lastRenderedWebmBlob = null;
+  let lastRenderedWebmUrl = null;
+
+  const params = {
+    scrub: 0,
+    modelType: 'Fast (MODNet)',
+    fps: '15',
+    maxRes: '720p',
+    bgMode: 'Green Screen',
+    cutoff: 8,
+    feather: 1,
+    temporal: 'On',
+  };
+
+  function setStatus(text, progress = null, isError = false) {
+    statusLabel.textContent = text;
+    statusBox.classList.toggle('is-error', isError);
+    if (progress !== null) {
+      progressFill.style.width = `${Math.max(0, Math.min(100, progress))}%`;
+    }
+  }
+
+  async function detectDevice() {
+    if (navigator.gpu) {
+      try {
+        const adapter = await navigator.gpu.requestAdapter();
+        if (adapter) return 'webgpu';
+      } catch (_) {}
+    }
+    return 'wasm';
+  }
+
+  async function ensureModelLoaded(modelKey = params.modelType) {
+    if (model && processor && loadedModelKey === modelKey) return;
+    if (modelPromise && loadedModelKey === modelKey) return modelPromise;
+
+    loadedModelKey = modelKey;
+    const cfg = MODELS[modelKey];
+
+    modelPromise = (async () => {
+      const fileProgress = new Map();
+      const onProgress = (info) => {
+        if (info.status === 'progress' && info.file) {
+          fileProgress.set(info.file, info.progress || 0);
+          let sum = 0;
+          fileProgress.forEach((v) => { sum += v; });
+          const avg = sum / Math.max(1, fileProgress.size);
+          setStatus(`Loading AI (${Math.round(avg)}%)`, avg);
+        } else if (info.status === 'initiate') {
+          setStatus(`Loading ${modelKey}...`, 5);
+        }
+      };
+
+      const preferred = await detectDevice();
+      const tryLoad = async (dev) => {
+        activeDevice = dev;
+        backendPill.textContent = dev.toUpperCase();
+        const modelOpts = {
+          device: dev,
+          progress_callback: onProgress,
+        };
+        if (cfg.custom) {
+          modelOpts.config = { model_type: 'custom' };
+        }
+        const [m, p] = await Promise.all([
+          AutoModel.from_pretrained(cfg.id, modelOpts),
+          AutoProcessor.from_pretrained(cfg.id, { progress_callback: onProgress }),
+        ]);
+        return [m, p];
+      };
+
+      try {
+        [model, processor] = await tryLoad(preferred);
+      } catch (err) {
+        if (preferred === 'webgpu') {
+          console.warn('WebGPU failed, falling back to WASM:', err);
+          [model, processor] = await tryLoad('wasm');
+        } else {
+          throw err;
+        }
+      }
+
+      setStatus('AI Ready', 100);
+    })().catch((err) => {
+      modelPromise = null;
+      loadedModelKey = null;
+      throw err;
+    });
+
+    return modelPromise;
+  }
+
+  function getTargetDimensions() {
+    const capMap = { '480p': 480, '720p': 720, '1080p': 1080, 'Original': 99999 };
+    const maxH = capMap[params.maxRes] || 720;
+    const scale = Math.min(1, maxH / Math.max(1, vidHeight));
+    // Ensure even dimensions for video encoders
+    const w = Math.max(2, Math.round((vidWidth * scale) / 2) * 2);
+    const h = Math.max(2, Math.round((vidHeight * scale) / 2) * 2);
+    return { w, h };
+  }
+
+  function getBgRgb() {
+    if (params.bgMode === 'Green Screen') return { r: 0, g: 255, b: 0 };
+    if (params.bgMode === 'White') return { r: 255, g: 255, b: 255 };
+    if (params.bgMode === 'Black') return { r: 0, g: 0, b: 0 };
+    if (params.bgMode === 'Blue') return { r: 21, g: 0, b: 255 };
+    return null; // Transparent
+  }
+
+  function seekVideo(video, timeSec) {
+    return new Promise((resolve, reject) => {
+      const clamped = Math.max(0, Math.min(video.duration || 0, timeSec));
+      if (Math.abs(video.currentTime - clamped) < 0.002 && video.readyState >= 2) {
+        resolve();
+        return;
+      }
+      const onSeeked = () => {
+        cleanup();
+        resolve();
+      };
+      const onErr = (e) => {
+        cleanup();
+        reject(e);
+      };
+      const cleanup = () => {
+        video.removeEventListener('seeked', onSeeked);
+        video.removeEventListener('error', onErr);
+      };
+      video.addEventListener('seeked', onSeeked);
+      video.addEventListener('error', onErr);
+      video.currentTime = clamped;
+    });
+  }
+
+  async function segmentCurrentFrame(w, h, prevAlpha = null) {
+    srcCanvas.width = w;
+    srcCanvas.height = h;
+    srcCtx.drawImage(sourceVideo, 0, 0, w, h);
+    const srcImg = srcCtx.getImageData(0, 0, w, h);
+    const srcPixels = srcImg.data;
+
+    const rawImg = new RawImage(new Uint8ClampedArray(srcPixels), w, h, 4);
+    const { pixel_values } = await processor(rawImg);
+    const { output } = await model({ input: pixel_values });
+
+    const maskTensor = output[0].mul(255).to('uint8');
+    const maskRaw = RawImage.fromTensor(maskTensor);
+
+    // Put raw model mask on maskCanvas
+    const mW = maskRaw.width;
+    const mH = maskRaw.height;
+    maskCanvas.width = mW;
+    maskCanvas.height = mH;
+    const mImg = maskCtx.createImageData(mW, mH);
+    const md = mImg.data;
+    for (let i = 0; i < maskRaw.data.length; i++) {
+      const v = maskRaw.data[i];
+      const o = i * 4;
+      md[o] = v;
+      md[o + 1] = v;
+      md[o + 2] = v;
+      md[o + 3] = 255;
+    }
+    maskCtx.putImageData(mImg, 0, 0);
+
+    // Resize smoothly + optional feather
+    featherCanvas.width = w;
+    featherCanvas.height = h;
+    featherCtx.clearRect(0, 0, w, h);
+    featherCtx.imageSmoothingEnabled = true;
+    featherCtx.imageSmoothingQuality = 'high';
+    if (params.feather > 0) {
+      featherCtx.filter = `blur(${params.feather}px)`;
+    }
+    featherCtx.drawImage(maskCanvas, 0, 0, w, h);
+    featherCtx.filter = 'none';
+
+    const maskPixels = featherCtx.getImageData(0, 0, w, h).data;
+    const currAlpha = new Uint8Array(w * h);
+
+    // Threshold cleanup + optional temporal smoothing to reduce frame flicker
+    const low = Math.round((params.cutoff / 100) * 180);
+    const high = Math.max(low + 1, 255 - Math.round(low * 0.35));
+    const span = high - low;
+    const useTemporal = params.temporal === 'On' && prevAlpha && prevAlpha.length === currAlpha.length;
+
+    const outImg = outCtx.createImageData(w, h);
+    const outD = outImg.data;
+    const bgRgb = getBgRgb();
+
+    for (let i = 0; i < currAlpha.length; i++) {
+      let a = maskPixels[i * 4];
+      if (a <= low) a = 0;
+      else if (a >= high) a = 255;
+      else {
+        const t = (a - low) / span;
+        a = Math.round((t * t * (3 - 2 * t)) * 255);
+      }
+
+      if (useTemporal) {
+        a = Math.round(prevAlpha[i] * 0.22 + a * 0.78);
+      }
+      currAlpha[i] = a;
+
+      const o = i * 4;
+      const r = srcPixels[o];
+      const g = srcPixels[o + 1];
+      const b = srcPixels[o + 2];
+
+      if (bgRgb) {
+        const af = a / 255;
+        const inv = 1 - af;
+        outD[o] = Math.round(r * af + bgRgb.r * inv);
+        outD[o + 1] = Math.round(g * af + bgRgb.g * inv);
+        outD[o + 2] = Math.round(b * af + bgRgb.b * inv);
+        outD[o + 3] = 255;
+      } else {
+        outD[o] = r;
+        outD[o + 1] = g;
+        outD[o + 2] = b;
+        outD[o + 3] = a;
+      }
+    }
+
+    outCanvas.width = w;
+    outCanvas.height = h;
+    outCtx.putImageData(outImg, 0, 0);
+    return currAlpha;
+  }
+
+  function showCanvasMode() {
+    outCanvas.classList.remove('canvas-hidden');
+    renderedVideoEl.classList.remove('active');
+    renderedVideoEl.pause();
+  }
+
+  function showVideoPlaybackMode(url) {
+    renderedVideoEl.src = url;
+    renderedVideoEl.classList.add('active');
+    outCanvas.classList.add('canvas-hidden');
+    renderedVideoEl.play().catch(() => {});
+  }
+
+  async function previewSingleFrame() {
+    if (!sourceVideo || isProcessing) return;
+    showCanvasMode();
+    try {
+      btnPreviewFrame.disabled = true;
+      btnRenderAll.disabled = true;
+      setStatus('Preparing AI...', 20);
+      await ensureModelLoaded(params.modelType);
+      const { w, h } = getTargetDimensions();
+      const targetTime = (params.scrub / 100) * vidDuration;
+      await seekVideo(sourceVideo, targetTime);
+      const t0 = performance.now();
+      await segmentCurrentFrame(w, h, null);
+      const dt = ((performance.now() - t0) / 1000).toFixed(2);
+      stageBadge.textContent = `Preview @ ${targetTime.toFixed(2)}s (${w}x${h})`;
+      stageBadge.classList.add('active');
+      setStatus(`Frame previewed in ${dt}s`, 100);
+    } catch (err) {
+      console.error(err);
+      setStatus(`Error: ${err.message || 'Preview failed'}`, 0, true);
+    } finally {
+      btnPreviewFrame.disabled = false;
+      btnRenderAll.disabled = false;
+    }
+  }
+
+  async function encodeBlobsToWebM(blobs, w, h, fps) {
+    outCanvas.width = w;
+    outCanvas.height = h;
+
+    const mimeCandidates = [
+      'video/webm;codecs=vp9',
+      'video/webm;codecs=vp8',
+      'video/webm',
+    ];
+    let mimeType = 'video/webm';
+    for (const m of mimeCandidates) {
+      if (MediaRecorder.isTypeSupported(m)) {
+        mimeType = m;
+        break;
+      }
+    }
+
+    const stream = outCanvas.captureStream(fps);
+    const recorder = new MediaRecorder(stream, {
+      mimeType,
+      videoBitsPerSecond: 12000000,
+    });
+    const chunks = [];
+    recorder.ondataavailable = (e) => {
+      if (e.data && e.data.size > 0) chunks.push(e.data);
+    };
+
+    const donePromise = new Promise((resolve) => {
+      recorder.onstop = () => {
+        resolve(new Blob(chunks, { type: mimeType }));
+      };
+    });
+
+    // Decode all blobs to ImageBitmaps for jitter-free exact-FPS playback
+    const bitmaps = await Promise.all(blobs.map((b) => createImageBitmap(b)));
+
+    recorder.start(100);
+    const frameDurationMs = 1000 / fps;
+    const totalFrames = bitmaps.length;
+
+    await new Promise((resolve) => {
+      let idx = 0;
+      const startTime = performance.now();
+
+      const step = () => {
+        const elapsed = performance.now() - startTime;
+        const targetIdx = Math.floor(elapsed / frameDurationMs);
+
+        if (targetIdx >= totalFrames) {
+          resolve();
+          return;
+        }
+
+        if (targetIdx >= idx) {
+          idx = targetIdx;
+          outCtx.clearRect(0, 0, w, h);
+          outCtx.drawImage(bitmaps[idx], 0, 0, w, h);
+          const pct = Math.round(((idx + 1) / totalFrames) * 100);
+          setStatus(`Encoding WebM (${pct}%)`, pct);
+          stageBadge.textContent = `Encoding ${idx + 1} / ${totalFrames}`;
+        }
+        requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    });
+
+    recorder.stop();
+    bitmaps.forEach((bmp) => bmp.close());
+    return donePromise;
+  }
+
+  async function renderFullVideo() {
+    if (!sourceVideo || isProcessing) return;
+    isProcessing = true;
+    stopRequested = false;
+    showCanvasMode();
+
+    btnUpload.disabled = true;
+    btnRenderAll.disabled = true;
+    btnPreviewFrame.disabled = true;
+    btnDownloadWebm.disabled = true;
+    btnStopRender.classList.remove('hidden');
+
+    try {
+      setStatus('Loading AI model...', 5);
+      await ensureModelLoaded(params.modelType);
+
+      const fps = Number(params.fps) || 15;
+      const { w, h } = getTargetDimensions();
+      const totalFrames = Math.max(1, Math.floor(vidDuration * fps));
+      const dt = 1 / fps;
+      const frameMime = params.bgMode === 'Transparent' ? 'image/png' : 'image/webp';
+
+      const blobs = [];
+      let prevAlpha = null;
+      const tStart = performance.now();
+      stageBadge.classList.add('active');
+
+      for (let i = 0; i < totalFrames; i++) {
+        if (stopRequested) break;
+
+        const timeSec = Math.min(vidDuration - 0.001, i * dt);
+        await seekVideo(sourceVideo, timeSec);
+        prevAlpha = await segmentCurrentFrame(w, h, prevAlpha);
+
+        const blob = await new Promise((resolve) => outCanvas.toBlob(resolve, frameMime, 0.92));
+        if (blob) blobs.push(blob);
+
+        const done = i + 1;
+        const pct = Math.round((done / totalFrames) * 100);
+        const avgSec = (performance.now() - tStart) / 1000 / done;
+        const eta = Math.max(0, Math.round(avgSec * (totalFrames - done)));
+        setStatus(`Removing BG: ${done}/${totalFrames} (${pct}%) • ETA ${eta}s`, pct);
+        stageBadge.textContent = `Frame ${done} / ${totalFrames} (${pct}%)`;
+
+        // Yield to UI so Stop button and progress remain responsive
+        await new Promise((r) => setTimeout(r, 0));
+      }
+
+      if (blobs.length > 0) {
+        setStatus('Encoding final WebM video...', 0);
+        const webmBlob = await encodeBlobsToWebM(blobs, w, h, fps);
+        lastRenderedWebmBlob = webmBlob;
+        if (lastRenderedWebmUrl) URL.revokeObjectURL(lastRenderedWebmUrl);
+        lastRenderedWebmUrl = URL.createObjectURL(webmBlob);
+
+        showVideoPlaybackMode(lastRenderedWebmUrl);
+        btnDownloadWebm.disabled = false;
+        stageBadge.textContent = `Rendered ${blobs.length} frames @ ${fps} FPS`;
+        setStatus(`Done! Rendered ${blobs.length} frames`, 100);
+      } else {
+        setStatus('Cancelled before any frames rendered', 0);
+      }
+    } catch (err) {
+      console.error('Video BG error:', err);
+      setStatus(`Error: ${err.message || 'Render failed'}`, 0, true);
+    } finally {
+      isProcessing = false;
+      stopRequested = false;
+      btnUpload.disabled = false;
+      btnRenderAll.disabled = false;
+      btnPreviewFrame.disabled = false;
+      btnStopRender.classList.add('hidden');
+    }
+  }
+
+  async function loadVideoFile(file) {
+    if (!file || !file.type.startsWith('video/')) {
+      setStatus('Please upload a video file (MP4, WebM, MOV)', 0, true);
+      return;
+    }
+
+    if (sourceUrl) URL.revokeObjectURL(sourceUrl);
+    if (lastRenderedWebmUrl) {
+      URL.revokeObjectURL(lastRenderedWebmUrl);
+      lastRenderedWebmUrl = null;
+      lastRenderedWebmBlob = null;
+    }
+
+    sourceFilename = (file.name || 'rotoscope').replace(/\.[^/.]+$/, '');
+    sourceUrl = URL.createObjectURL(file);
+
+    const video = document.createElement('video');
+    video.src = sourceUrl;
+    video.muted = true;
+    video.playsInline = true;
+    video.crossOrigin = 'anonymous';
+
+    try {
+      await new Promise((resolve, reject) => {
+        video.onloadedmetadata = resolve;
+        video.onerror = () => reject(new Error('Unsupported video format'));
+      });
+
+      sourceVideo = video;
+      vidWidth = video.videoWidth;
+      vidHeight = video.videoHeight;
+      vidDuration = video.duration || 1;
+
+      const { w, h } = getTargetDimensions();
+      outCanvas.width = w;
+      outCanvas.height = h;
+      await seekVideo(sourceVideo, 0);
+      outCtx.drawImage(sourceVideo, 0, 0, w, h);
+
+      showCanvasMode();
+      stage.classList.add('has-source');
+      stageBadge.textContent = `${vidWidth}x${vidHeight} • ${vidDuration.toFixed(1)}s`;
+      stageBadge.classList.add('active');
+
+      btnRenderAll.disabled = false;
+      btnPreviewFrame.disabled = false;
+      btnDownloadWebm.disabled = true;
+
+      setStatus('Video loaded — Test or Render', 100);
+      metaInfo.innerHTML = `<strong>${vidWidth} &times; ${vidHeight} px</strong> &bull; ${vidDuration.toFixed(1)}s<br />Output: ${w} &times; ${h} px @ ${params.fps} FPS`;
+    } catch (err) {
+      console.error(err);
+      setStatus(`Error: ${err.message || 'Could not load video'}`, 0, true);
+    }
+  }
+
+  // Event bindings
+  btnUpload.onclick = () => fileInput.click();
+  btnDropUpload.onclick = () => fileInput.click();
+  fileInput.addEventListener('change', (e) => {
+    if (e.target.files[0]) loadVideoFile(e.target.files[0]);
+    fileInput.value = '';
+  });
+
+  btnPreviewFrame.onclick = () => previewSingleFrame();
+  btnRenderAll.onclick = () => renderFullVideo();
+  btnStopRender.onclick = () => {
+    stopRequested = true;
+    setStatus('Stopping after current frame...', 100);
+  };
+
+  btnDownloadWebm.onclick = () => {
+    if (!lastRenderedWebmUrl) return;
+    const a = document.createElement('a');
+    a.href = lastRenderedWebmUrl;
+    a.download = `${sourceFilename}-nobg.webm`;
+    a.click();
+  };
+
+  ['dragenter', 'dragover'].forEach((ev) => {
+    stage.addEventListener(ev, (e) => { e.preventDefault(); stage.classList.add('dragging'); });
+  });
+  ['dragleave', 'drop'].forEach((ev) => {
+    stage.addEventListener(ev, (e) => { e.preventDefault(); stage.classList.remove('dragging'); });
+  });
+  stage.addEventListener('drop', (e) => {
+    const f = e.dataTransfer?.files?.[0];
+    if (f) loadVideoFile(f);
+  });
+
+  // Mount ArtKit Controls
+  ArtKit.mountSlider(document.getElementById('ctrl-scrub'), {
+    key: 'scrub',
+    label: 'Timestamp (%)',
+    min: 0,
+    max: 100,
+    step: 1,
+    value: 0,
+    params,
+    onChange: async (v) => {
+      if (!sourceVideo || isProcessing) return;
+      showCanvasMode();
+      const { w, h } = getTargetDimensions();
+      const t = (v / 100) * vidDuration;
+      await seekVideo(sourceVideo, t);
+      outCanvas.width = w;
+      outCanvas.height = h;
+      outCtx.drawImage(sourceVideo, 0, 0, w, h);
+      stageBadge.textContent = `Raw @ ${t.toFixed(2)}s`;
+    },
+  });
+
+  ArtKit.mountChoice(document.getElementById('ctrl-modelType'), {
+    key: 'modelType',
+    label: 'AI Model',
+    options: ['Fast (MODNet)', 'Studio (RMBG-1.4)'],
+    value: 'Fast (MODNet)',
+    params,
+    onChange: (val) => {
+      ensureModelLoaded(val).catch(() => {});
+    },
+  });
+
+  ArtKit.mountChoice(document.getElementById('ctrl-fps'), {
+    key: 'fps',
+    label: 'Render FPS',
+    options: ['10', '15', '24', '30'],
+    value: '15',
+    params,
+    onChange: () => {
+      if (sourceVideo) {
+        const { w, h } = getTargetDimensions();
+        metaInfo.innerHTML = `<strong>${vidWidth} &times; ${vidHeight} px</strong> &bull; ${vidDuration.toFixed(1)}s<br />Output: ${w} &times; ${h} px @ ${params.fps} FPS`;
+      }
+    },
+  });
+
+  ArtKit.mountChoice(document.getElementById('ctrl-maxRes'), {
+    key: 'maxRes',
+    label: 'Output Height',
+    options: ['480p', '720p', '1080p', 'Original'],
+    value: '720p',
+    params,
+    onChange: () => {
+      if (sourceVideo) {
+        const { w, h } = getTargetDimensions();
+        metaInfo.innerHTML = `<strong>${vidWidth} &times; ${vidHeight} px</strong> &bull; ${vidDuration.toFixed(1)}s<br />Output: ${w} &times; ${h} px @ ${params.fps} FPS`;
+      }
+    },
+  });
+
+  ArtKit.mountChoice(document.getElementById('ctrl-bgMode'), {
+    key: 'bgMode',
+    label: 'Background',
+    options: ['Green Screen', 'Transparent', 'White', 'Black', 'Blue'],
+    value: 'Green Screen',
+    params,
+  });
+
+  ArtKit.mountSlider(document.getElementById('ctrl-cutoff'), {
+    key: 'cutoff',
+    label: 'Edge Cleanup',
+    min: 0,
+    max: 60,
+    step: 1,
+    value: 8,
+    params,
+  });
+
+  ArtKit.mountSlider(document.getElementById('ctrl-feather'), {
+    key: 'feather',
+    label: 'Edge Feather (px)',
+    min: 0,
+    max: 6,
+    step: 0.5,
+    value: 1,
+    params,
+  });
+
+  ArtKit.mountChoice(document.getElementById('ctrl-temporal'), {
+    key: 'temporal',
+    label: 'Anti-Flicker',
+    options: ['On', 'Off'],
+    value: 'On',
+    params,
+  });
+
+  // Preload default fast AI model on page load
+  setTimeout(() => {
+    ensureModelLoaded('Fast (MODNet)').catch((err) => {
+      console.warn('Preload failed:', err);
+      setStatus('Model preload failed', 0, true);
+    });
+  }, 50);
+</script>
+
+<!-- Floating Navigation Dock -->
+<div class="floating-dock">
+  <a href="javascript:history.back()" class="dock-item" title="Back">
+    <svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+  </a>
+  <a href="../index.html#hero" class="dock-item" title="Home">
+    <svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+  </a>
+  <a href="https://github.com/ajaykumarreddy-k" class="dock-item" title="GitHub" target="_blank">
+    <svg viewBox="0 0 24 24"><path d="M12 2A10 10 0 0 0 2 12c0 4.42 2.87 8.17 6.84 9.5.5.08.66-.23.66-.5v-1.69c-2.77.6-3.36-1.34-3.36-1.34-.45-1.15-1.11-1.46-1.11-1.46-.9-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.87 1.52 2.34 1.07 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.55-1.11-4.55-4.92 0-1.11.38-2 1.03-2.71-.1-.25-.45-1.29.1-2.64 0 0 .84-.27 2.75 1.02.79-.22 1.65-.33 2.5-.33.85 0 1.71.11 2.5.33 1.91-1.29 2.75-1.02 2.75-1.02.55 1.35.2 2.39.1 2.64.65.71 1.03 1.6 1.03 2.71 0 3.82-2.34 4.66-4.57 4.91.36.31.69.92.69 1.85V21c0 .27.16.59.67.5C19.14 20.16 22 16.42 22 12A10 10 0 0 0 12 2z"/></svg>
+  </a>
+  <a href="https://www.linkedin.com/in/ajay-kumar-reddy-krishnareddy-gari-a4885b282/" class="dock-item" title="LinkedIn" target="_blank">
+    <svg viewBox="0 0 24 24"><path d="M19 0h-14c-2.761 0-5 2.239-5 5v14c0 2.761 2.239 5 5 5h14c2.762 0 5-2.239 5-5v-14c0-2.761-2.238-5-5-5zm-11 19h-3v-11h3v11zm-1.5-12.268c-.966 0-1.75-.79-1.75-1.764s.784-1.764 1.75-1.764 1.75.79 1.75 1.764-.783 1.764-1.75 1.764zm13.5 12.268h-3v-5.604c0-3.368-4-3.113-4 0v5.604h-3v-11h3v1.765c1.396-2.586 7-2.777 7 2.476v6.759z"/></svg>
+  </a>
+  <a href="mailto:ajaykumarreddykrishnareddygari@gmail.com" class="dock-item" title="Email">
+    <svg viewBox="0 0 24 24"><path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/></svg>
+  </a>
+</div>
+</body>
+</html>

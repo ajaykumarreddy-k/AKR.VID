@@ -702,6 +702,24 @@
         desc: 'Fast browser-based LaTeX compiler and live PDF preview editor with syntax highlighting and instant download.',
         href: 'latex.html', stub: false,
         thumb: `<img src="images/latex.png" alt="LaTeX Compiler">`
+      },
+      {
+        key: 'cutout', name: 'Cutout', badge: 'new', tags: ['Image', 'AI'],
+        desc: '100% client-side AI background remover. Upload any image and export full-resolution transparent PNGs.',
+        href: 'tools/cutout.html', stub: false,
+        thumb: `<img src="images/cutout.png" alt="Cutout">`
+      },
+      {
+        key: 'watermark', name: 'Unmark', badge: 'new', tags: ['Image', 'AI'],
+        desc: 'Automatic and manual client-side watermark remover with multi-scale inpainting.',
+        href: 'tools/watermark.html', stub: false,
+        thumb: `<svg viewBox="0 0 200 120"><rect width="200" height="120" fill="#1500ff"/><rect x="18" y="18" width="164" height="84" rx="8" fill="#111" stroke="#fff" stroke-width="2"/><text x="100" y="66" text-anchor="middle" font-family="sans-serif" font-weight="900" font-size="22" fill="rgba(255,255,255,0.28)" transform="rotate(-12 100 60)">WATERMARK</text><rect x="64" y="42" width="110" height="36" rx="4" fill="rgba(255,35,95,0.38)" stroke="#ff235f" stroke-width="2" stroke-dasharray="5 3"/><line x1="18" y1="102" x2="182" y2="18" stroke="#fff" stroke-width="2" opacity="0.5"/></svg>`
+      },
+      {
+        key: 'videobg', name: 'Rotoscope', badge: 'new', tags: ['Video', 'AI'],
+        desc: '100% client-side frame-by-frame AI video background remover with WebM rendering.',
+        href: 'tools/videobg.html', stub: false,
+        thumb: `<svg viewBox="0 0 200 120"><rect width="200" height="120" fill="#00ff00"/><rect x="0" y="0" width="200" height="16" fill="#000"/><rect x="0" y="104" width="200" height="16" fill="#000"/><circle cx="100" cy="48" r="18" fill="#111"/><path d="M68 104 C68 78, 132 78, 132 104 Z" fill="#111"/><rect x="12" y="4" width="14" height="8" rx="1" fill="#fff"/><rect x="38" y="4" width="14" height="8" rx="1" fill="#fff"/><rect x="64" y="4" width="14" height="8" rx="1" fill="#fff"/><rect x="90" y="4" width="14" height="8" rx="1" fill="#fff"/><rect x="116" y="4" width="14" height="8" rx="1" fill="#fff"/><rect x="142" y="4" width="14" height="8" rx="1" fill="#fff"/><rect x="168" y="4" width="14" height="8" rx="1" fill="#fff"/></svg>`
       }
     ];
 
@@ -718,6 +736,11 @@
             <button class="tile-btn">Open</button>
         </div>
     `;
+      const img = tile.querySelector('img');
+      if (img) {
+        img.loading = 'lazy';
+        img.decoding = 'async';
+      }
       grid.appendChild(tile);
     });
 
